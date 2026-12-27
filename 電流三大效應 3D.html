@@ -1,0 +1,464 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>電流三大效應 3D</title>
+<meta name="claude:search" content="電流的熱效應、化學效應、磁效應 3D 互動教學模型（three.js）。可旋轉電路，看電子帶著能量流動，切換燈泡、電解硫酸銅與直流馬達，開關電路、調整電流大小。國中理化課堂示範用。">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap">
+<style>
+/* 版面：寬螢幕左邊 3D、右邊說明與控制；手機上下堆疊 */
+:root{
+  --bg:#eef3f8; --surface:#ffffff; --ink:#16233a; --muted:#4c5b74; --line:#c3d0e0;
+  --accent:#0b6784; --accent-ink:#ffffff; --magenta:#c0106a; --yellow:#ffd84a;
+  --scene:#e4edf6; --floor:#d3dfec;
+  --font:"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0e1523; --surface:#172136; --ink:#eaf0fa; --muted:#a9b6cd; --line:#31405e;
+    --accent:#63c7e6; --accent-ink:#0e1523; --magenta:#ff72b2; --scene:#121c30; --floor:#1d2a46; color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0e1523; --surface:#172136; --ink:#eaf0fa; --muted:#a9b6cd; --line:#31405e;
+  --accent:#63c7e6; --accent-ink:#0e1523; --magenta:#ff72b2; --scene:#121c30; --floor:#1d2a46; color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--font)}
+.app{height:100%;display:flex;flex-direction:column;gap:10px;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:12px}
+header{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px}
+h1{margin:0;font-size:clamp(20px,2.4vw,30px);font-weight:900}
+.tabs{display:flex;gap:6px;flex-wrap:wrap}
+button{font-family:inherit;font-size:16px;font-weight:700;color:var(--ink);background:var(--surface);
+  border:2px solid var(--line);border-radius:10px;padding:9px 14px;min-height:44px;cursor:pointer}
+button[aria-selected="true"],button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+button:disabled{opacity:.45;cursor:not-allowed}
+button:focus-visible,input:focus-visible{outline:3px solid var(--magenta);outline-offset:2px}
+main{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(280px,27%);gap:12px}
+.stage{position:relative;min-width:0;min-height:0;border:2px solid var(--line);border-radius:16px;overflow:hidden;background:var(--scene)}
+.stage canvas{position:absolute;inset:0;display:block;width:100%;height:100%;touch-action:none}
+.labels{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.tag{position:absolute;left:0;top:0;white-space:nowrap;font-size:clamp(11px,1.15vw,16px);font-weight:700;
+  background:var(--surface);color:var(--ink);border:1.5px solid var(--line);border-radius:6px;padding:1px 7px}
+.tag.me{border-color:var(--magenta);color:var(--magenta)}
+.hint{position:absolute;left:10px;bottom:8px;font-size:12px;color:var(--muted);pointer-events:none}
+.side{display:flex;flex-direction:column;gap:10px;min-height:0;overflow:auto}
+.card{background:var(--surface);border:2px solid var(--line);border-radius:14px;padding:14px}
+.card h2{margin:0 0 6px;font-size:clamp(18px,1.6vw,24px);font-weight:900}
+.card h2 span{color:var(--magenta)}
+.flow{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:8px 0}
+.flow b{border:2px solid var(--line);border-radius:8px;padding:3px 9px;font-size:15px}
+.flow b:last-child{background:var(--yellow);border-color:var(--yellow);color:#16233a}
+.card p{margin:8px 0 0;font-size:clamp(15px,1.15vw,18px);line-height:1.6}
+.card .muted{color:var(--muted);font-size:14px}
+.controls{display:flex;flex-direction:column;gap:10px}
+.row{display:flex;flex-wrap:wrap;gap:8px}
+.row button{flex:1 1 130px}
+label.amp{display:flex;align-items:center;gap:10px;font-weight:700}
+label.amp input{flex:1;min-width:0;accent-color:var(--accent);height:32px}
+.legend{display:flex;flex-wrap:wrap;gap:12px;font-size:13px;color:var(--muted)}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:5px;vertical-align:-1px;border:1px solid var(--ink)}
+.fail{padding:24px;font-size:16px}
+@media (max-width:860px), (max-aspect-ratio:1/1){
+  .app{height:auto;min-height:100%}
+  main{display:flex;flex-direction:column}
+  .stage{height:46vh;min-height:300px;flex:none}
+  .side{overflow:visible}
+}
+</style>
+
+<div class="app">
+  <header>
+    <h1>電流的三大效應</h1>
+    <div class="tabs" role="tablist" aria-label="選擇電器">
+      <button role="tab" data-mode="heat">熱效應・燈泡</button>
+      <button role="tab" data-mode="chemical">化學效應・電解</button>
+      <button role="tab" data-mode="magnetic">磁效應・馬達</button>
+    </div>
+  </header>
+  <main>
+    <div class="stage" id="stage">
+      <div class="labels" id="labels"></div>
+      <div class="hint">拖曳旋轉，滾輪或雙指縮放</div>
+    </div>
+    <aside class="side">
+      <section class="card" aria-live="polite">
+        <h2 id="title"></h2>
+        <div class="flow" id="flow"></div>
+        <p id="desc"></p>
+        <p id="keep" class="muted"></p>
+      </section>
+      <section class="card controls">
+        <div class="row">
+          <button id="sw" aria-pressed="true">開關：接通</button>
+          <button id="follow" aria-pressed="false">跟著一顆電子</button>
+        </div>
+        <div class="row">
+          <button id="conv" aria-pressed="false">顯示電流方向</button>
+          <button id="close" aria-pressed="false">特寫電器</button>
+        </div>
+        <label class="amp" for="amp">電流 I <span class="muted">小</span><input id="amp" type="range" min="0.5" max="2" step="0.1" value="1.2">大</label>
+        <div class="legend"><span><i style="background:#ffd84a"></i>能量高的電子</span><span><i style="background:#8b95a5"></i>能量低的電子</span></div>
+      </section>
+    </aside>
+  </main>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+(function(){
+const stage=document.getElementById('stage'), labelBox=document.getElementById('labels');
+const $=id=>document.getElementById(id);
+let renderer;
+try{
+  if(!window.THREE||!THREE.OrbitControls) throw new Error('lib');
+  renderer=new THREE.WebGLRenderer({antialias:true});
+}catch(e){
+  stage.innerHTML='<p class="fail">3D 畫面無法啟動。請確認網路連線，或換用支援 WebGL 的瀏覽器（Chrome、Safari、Edge）。</p>';
+  return;
+}
+renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));
+stage.insertBefore(renderer.domElement,labelBox);
+
+const V=(x,y,z)=>new THREE.Vector3(x,y,z);
+const scene=new THREE.Scene();
+const camera=new THREE.PerspectiveCamera(38,1,0.1,100);
+const controls=new THREE.OrbitControls(camera,renderer.domElement);
+controls.enablePan=false; controls.minDistance=6; controls.maxDistance=34;
+controls.minPolarAngle=0.12; controls.maxPolarAngle=1.45; controls.target.set(0,0.7,-0.2);
+
+scene.add(new THREE.HemisphereLight(0xffffff,0x8090a8,0.66));
+const sun=new THREE.DirectionalLight(0xffffff,0.42); sun.position.set(3,8,6); scene.add(sun);
+
+const mat=(color,extra)=>new THREE.MeshStandardMaterial(Object.assign({color,roughness:0.55,metalness:0.1},extra||{}));
+const floorMat=mat(0xd3dfec,{roughness:1});
+const floor=new THREE.Mesh(new THREE.BoxGeometry(10.4,0.2,7.4),floorMat); floor.position.y=-0.1; floor.position.z=-0.2; scene.add(floor);
+
+function mesh(geo,m,parent,x,y,z){const o=new THREE.Mesh(geo,m); if(x!==undefined)o.position.set(x,y,z); parent.add(o); return o;}
+const wireMat=mat(0xb8702a,{metalness:0.45,roughness:0.4});
+function rod(a,b,r,m,parent){
+  const d=b.clone().sub(a), len=d.length();
+  const o=mesh(new THREE.CylinderGeometry(r,r,len,12),m,parent);
+  o.position.copy(a).addScaledVector(d,0.5);
+  o.quaternion.setFromUnitVectors(V(0,1,0),d.normalize());
+  return o;
+}
+function wire(points,parent){
+  for(let i=1;i<points.length;i++) rod(points[i-1],points[i],0.06,wireMat,parent);
+  points.forEach(p=>mesh(new THREE.SphereGeometry(0.065,10,8),wireMat,parent,p.x,p.y,p.z));
+}
+
+const Y=0.6, FZ=2.4, BZ=-2.4, X=4.2;
+const base=new THREE.Group(); scene.add(base);
+wire([V(0.9,Y,FZ),V(1.9,Y,FZ)],base);
+wire([V(3.1,Y,FZ),V(X,Y,FZ),V(X,Y,BZ)],base);
+wire([V(-X,Y,BZ),V(-X,Y,FZ),V(-0.9,Y,FZ)],base);
+[[X,FZ],[X,BZ],[-X,BZ],[-X,FZ]].forEach(([x,z])=>mesh(new THREE.CylinderGeometry(0.09,0.14,Y,12),mat(0x6b7a92),base,x,Y/2,z));
+
+/* 電池：左正右負，和講義電路圖一致 */
+const battery=new THREE.Group(); base.add(battery);
+rod(V(-0.85,Y,FZ),V(0.45,Y,FZ),0.42,mat(0x16507a),battery);
+rod(V(0.45,Y,FZ),V(0.85,Y,FZ),0.43,mat(0x2b2f38),battery);
+rod(V(-1.02,Y,FZ),V(-0.85,Y,FZ),0.17,mat(0xc9ced8,{metalness:0.6}),battery);
+rod(V(0.85,Y,FZ),V(0.92,Y,FZ),0.3,mat(0xc9ced8,{metalness:0.6}),battery);
+
+/* 開關 */
+mesh(new THREE.CylinderGeometry(0.16,0.2,Y,12),mat(0x2b2f38),base,1.9,Y/2,FZ);
+mesh(new THREE.CylinderGeometry(0.16,0.2,Y,12),mat(0x2b2f38),base,3.1,Y/2,FZ);
+const lever=new THREE.Group(); lever.position.set(1.9,Y,FZ); base.add(lever);
+rod(V(0,0,0),V(1.2,0,0),0.08,mat(0xd9a441,{metalness:0.5}),lever);
+mesh(new THREE.SphereGeometry(0.15,14,10),mat(0xc0106a),lever,1.25,0,0);
+
+/* ---------- 熱效應：燈泡 ---------- */
+const heat=new THREE.Group(); scene.add(heat);
+wire([V(X,Y,BZ),V(0.35,Y,BZ)],heat); wire([V(-0.35,Y,BZ),V(-X,Y,BZ)],heat);
+mesh(new THREE.CylinderGeometry(0.55,0.62,0.55,28),mat(0x9aa3b4,{metalness:0.6,roughness:0.35}),heat,0,0.75,BZ);
+mesh(new THREE.CylinderGeometry(0.7,0.75,0.45,28),mat(0x2b2f38),heat,0,0.23,BZ);
+const coilPts=[];
+for(let i=0;i<=60;i++){const t=i/60, a=t*Math.PI*10; coilPts.push(V(0.35-0.7*t, 1.95+0.13*Math.sin(a), BZ+0.13*(1-Math.cos(a))-0.13));}
+const filMat=mat(0x5a4632,{emissive:0xff9a1f,emissiveIntensity:0});
+for(let i=1;i<coilPts.length;i++) rod(coilPts[i-1],coilPts[i],0.035,filMat,heat);
+rod(V(0.35,1.0,BZ),coilPts[0],0.035,wireMat,heat); rod(V(-0.35,1.0,BZ),coilPts[60],0.035,wireMat,heat);
+const glass=mesh(new THREE.SphereGeometry(0.95,36,26),new THREE.MeshStandardMaterial({color:0xbfe3ff,transparent:true,opacity:0.2,roughness:0.05,depthWrite:false}),heat,0,1.85,BZ);
+function radial(inner,outer){
+  const c=document.createElement('canvas'); c.width=c.height=128; const g=c.getContext('2d');
+  const gr=g.createRadialGradient(64,64,6,64,64,64); gr.addColorStop(0,inner); gr.addColorStop(1,outer);
+  g.fillStyle=gr; g.fillRect(0,0,128,128); return new THREE.CanvasTexture(c);
+}
+const glowMat=new THREE.SpriteMaterial({map:radial('rgba(255,220,80,0.95)','rgba(255,200,40,0)'),transparent:true,depthWrite:false,opacity:0});
+const glow=new THREE.Sprite(glowMat); glow.position.set(0,1.95,BZ); glow.scale.set(3.6,3.6,1); heat.add(glow);
+const bulbLight=new THREE.PointLight(0xffc65c,0,9); bulbLight.position.set(0,2,BZ); heat.add(bulbLight);
+const heatTex=radial('rgba(255,110,40,0.9)','rgba(255,90,40,0)');
+const heats=Array.from({length:16},(_,i)=>{const s=new THREE.Sprite(new THREE.SpriteMaterial({map:heatTex,transparent:true,depthWrite:false,opacity:0})); heat.add(s); return {s,t:i/16,a:i*2.4};});
+
+/* ---------- 化學效應：電解硫酸銅 ---------- */
+const chem=new THREE.Group(); scene.add(chem);
+wire([V(X,Y,BZ),V(1.8,Y,BZ),V(1.8,2.35,BZ),V(0.7,2.35,BZ)],chem);
+wire([V(-0.7,2.35,BZ),V(-1.8,2.35,BZ),V(-1.8,Y,BZ),V(-X,Y,BZ)],chem);
+const carbon=mat(0x30343c,{roughness:0.8});
+rod(V(0.7,0.25,BZ),V(0.7,2.4,BZ),0.11,carbon,chem);
+rod(V(-0.7,0.25,BZ),V(-0.7,2.4,BZ),0.11,carbon,chem);
+const solMat=new THREE.MeshStandardMaterial({color:0x1f86d6,transparent:true,opacity:0.36,depthWrite:false});
+mesh(new THREE.CylinderGeometry(1.4,1.4,1.3,40),solMat,chem,0,0.68,BZ);
+mesh(new THREE.CylinderGeometry(1.46,1.46,1.8,40,1,true),new THREE.MeshStandardMaterial({color:0xbfe3ff,transparent:true,opacity:0.2,side:THREE.DoubleSide,depthWrite:false}),chem,0,0.92,BZ);
+const rim=mesh(new THREE.TorusGeometry(1.46,0.035,8,48),mat(0x9fc3e0),chem,0,1.82,BZ); rim.rotation.x=Math.PI/2;
+const copper=mesh(new THREE.CylinderGeometry(0.2,0.2,1.05,20),mat(0xe0602c,{metalness:0.35,roughness:0.45,emissive:0x6a230a}),chem,0.7,0.77,BZ);
+function textSprite(text,bg,size){
+  const c=document.createElement('canvas'); c.width=c.height=128; const g=c.getContext('2d');
+  g.fillStyle=bg; g.beginPath(); g.arc(64,64,62,0,7); g.fill();
+  g.fillStyle='#fff'; g.font='bold 46px sans-serif'; g.textAlign='center'; g.textBaseline='middle'; g.fillText(text,64,68);
+  const s=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c),transparent:true}));
+  s.scale.set(size,size,1); return s;
+}
+const rnd=(a,b)=>a+Math.random()*(b-a);
+function spawn(o){const a=rnd(0,7), r=Math.sqrt(Math.random())*1.15; o.s.position.set(Math.cos(a)*r, rnd(0.25,1.15), BZ+Math.sin(a)*r);}
+const ions=[];
+for(let i=0;i<20;i++){
+  const cu=i<12, s=textSprite(cu?'Cu²⁺':'SO₄²⁻',cu?'#c0552f':'#5b4bb0',cu?0.3:0.34);
+  chem.add(s); const o={s,cu,p:rnd(0,7)}; spawn(o); ions.push(o);
+}
+const bubbleMat=new THREE.MeshStandardMaterial({color:0xffffff,transparent:true,opacity:0.8});
+const bubbles=Array.from({length:22},(_,i)=>{const m=mesh(new THREE.SphereGeometry(0.055,10,8),bubbleMat,chem); return {m,t:i/22,a:i*2.1};});
+
+/* ---------- 磁效應：直流馬達 ---------- */
+const motor=new THREE.Group(); scene.add(motor);
+const AY=1.75, R=1.0, ZF=-2.2, ZB=-3.6, ZC=-1.75;
+wire([V(X,Y,BZ),V(1.0,Y,BZ),V(1.0,Y,ZC),V(0.55,Y,ZC),V(0.55,AY,ZC),V(0.34,AY,ZC)],motor);
+wire([V(-0.34,AY,ZC),V(-0.55,AY,ZC),V(-0.55,Y,ZC),V(-1.0,Y,ZC),V(-1.0,Y,BZ),V(-X,Y,BZ)],motor);
+function magnet(letter,color,x){
+  const c=document.createElement('canvas'); c.width=c.height=128; const g=c.getContext('2d');
+  g.fillStyle=color; g.fillRect(0,0,128,128); g.fillStyle='#fff'; g.font='bold 84px sans-serif'; g.textAlign='center'; g.textBaseline='middle'; g.fillText(letter,64,70);
+  const face=new THREE.MeshStandardMaterial({map:new THREE.CanvasTexture(c)}), side=mat(color);
+  mesh(new THREE.BoxGeometry(0.85,1.35,1.5),[side,side,side,side,face,side],motor,x,AY,(ZF+ZB)/2);
+  mesh(new THREE.BoxGeometry(0.5,AY-0.67,0.7),mat(0x6b7a92),motor,x,(AY-0.67)/2,(ZF+ZB)/2);
+}
+magnet('N','#c0106a',-2.1); magnet('S','#1456b8',2.1);
+[-0.4,0.4].forEach(dy=>[-0.4,0.35].forEach(dz=>{
+  const z=(ZF+ZB)/2+dz;
+  for(let x=-1.62;x<1.55;x+=0.34) rod(V(x,AY+dy*1.45,z),V(x+0.18,AY+dy*1.45,z),0.014,mat(0x7b8aa5),motor);
+  const cone=mesh(new THREE.ConeGeometry(0.07,0.2,10),mat(0x7b8aa5),motor,0,AY+dy*1.45,z); cone.rotation.z=-Math.PI/2;
+}));
+const rotor=new THREE.Group(); rotor.position.set(0,AY,0); motor.add(rotor);
+const coilMat=mat(0xe08a1e,{metalness:0.4});
+[[R,0],[-R,0]].forEach(([x])=>{
+  rod(V(x,0,ZF),V(x,0,ZB),0.075,coilMat,rotor);
+  rod(V(x,0,ZF),V(Math.sign(x)*0.26,0,ZC),0.05,coilMat,rotor);
+});
+rod(V(R,0,ZB),V(-R,0,ZB),0.075,coilMat,rotor);
+rod(V(0,0,ZB-0.45),V(0,0,ZC+0.45),0.045,mat(0x9aa3b4,{metalness:0.7}),rotor);
+[0,Math.PI].forEach((start,i)=>{
+  const g=new THREE.CylinderGeometry(0.27,0.27,0.3,24,1,false,Math.PI/2+start-Math.PI/2+0.18,Math.PI-0.36);
+  const m=mesh(g,mat(i?0xd9a441:0xf0c46a,{metalness:0.6,side:THREE.DoubleSide}),rotor,0,0,ZC); m.rotation.x=Math.PI/2;
+});
+[-0.34,0.34].forEach(x=>mesh(new THREE.BoxGeometry(0.14,0.22,0.22),carbon,motor,x,AY,ZC));
+const fUp=new THREE.ArrowHelper(V(0,1,0),V(R,AY,(ZF+ZB)/2),0.85,0x17915a,0.3,0.22);
+const fDn=new THREE.ArrowHelper(V(0,-1,0),V(-R,AY,(ZF+ZB)/2),0.85,0x17915a,0.3,0.22);
+motor.add(fUp,fDn);
+
+/* ---------- 電流方向（和電子流相反） ---------- */
+const convGroup=new THREE.Group(); scene.add(convGroup); convGroup.visible=false;
+[[V(-2.4,Y,FZ),V(-1,0,0)],[V(-X,Y,0),V(0,0,-1)],[V(-2.8,Y,BZ),V(1,0,0)],[V(2.8,Y,BZ),V(1,0,0)],[V(X,Y,0),V(0,0,1)],[V(1.45,Y,FZ),V(-1,0,0)]]
+.forEach(([p,d])=>convGroup.add(new THREE.ArrowHelper(d,p.clone().add(V(0,0.42,0)).addScaledVector(d,-0.4),0.9,0xd4146f,0.34,0.26)));
+
+/* ---------- 電子路徑：依電子行進方向排列 ---------- */
+const seg=(a,b,kind,len,hidden)=>({a,b,kind,len:len===undefined?a.distanceTo(b):len,hidden});
+function chain(pts,kind){const out=[];for(let i=1;i<pts.length;i++)out.push(seg(pts[i-1],pts[i],kind));return out;}
+let theta=0, leverAngle=0;
+function path(){
+  const tip=V(1.9+1.2*Math.cos(leverAngle),Y+1.2*Math.sin(leverAngle),FZ);
+  const out=[seg(V(0.9,Y,FZ),V(1.9,Y,FZ),'hi'),seg(V(1.9,Y,FZ),tip,'hi',1.2),seg(tip,V(3.1,Y,FZ),'hi',0.001,true)];
+  out.push(...chain([V(3.1,Y,FZ),V(X,Y,FZ),V(X,Y,BZ)],'hi'));
+  if(mode==='heat'){
+    out.push(seg(V(X,Y,BZ),V(0.35,Y,BZ),'hi'));
+    out.push(seg(V(0.35,Y,BZ),V(0.35,1.0,BZ),'load'),seg(V(0.35,1.0,BZ),coilPts[0],'load'));
+    for(let i=1;i<coilPts.length;i++) out.push(seg(coilPts[i-1],coilPts[i],'load',0.055));
+    out.push(seg(coilPts[60],V(-0.35,1.0,BZ),'load'),seg(V(-0.35,1.0,BZ),V(-0.35,Y,BZ),'load'));
+    out.push(seg(V(-0.35,Y,BZ),V(-X,Y,BZ),'lo'));
+  }else if(mode==='chemical'){
+    out.push(...chain([V(X,Y,BZ),V(1.8,Y,BZ),V(1.8,2.35,BZ),V(0.7,2.35,BZ)],'hi'));
+    out.push(seg(V(0.7,2.35,BZ),V(0.7,1.15,BZ),'load'));
+    out.push(seg(V(0.7,1.15,BZ),V(-0.7,1.15,BZ),'load',0.8,true));
+    out.push(seg(V(-0.7,1.15,BZ),V(-0.7,2.35,BZ),'load'));
+    out.push(...chain([V(-0.7,2.35,BZ),V(-1.8,2.35,BZ),V(-1.8,Y,BZ),V(-X,Y,BZ)],'lo'));
+  }else{
+    /* 換向器：右半邊的線圈邊永遠接右電刷，所以角度只取 -90°～90° */
+    const t=((theta+Math.PI/2)%Math.PI+Math.PI)%Math.PI-Math.PI/2;
+    const cx=R*Math.cos(t), cy=R*Math.sin(t);
+    out.push(...chain([V(X,Y,BZ),V(1.0,Y,BZ),V(1.0,Y,ZC),V(0.55,Y,ZC),V(0.55,AY,ZC),V(0.34,AY,ZC)],'hi'));
+    const p1=V(cx,AY+cy,ZF),p2=V(cx,AY+cy,ZB),p3=V(-cx,AY-cy,ZB),p4=V(-cx,AY-cy,ZF);
+    const q=(k)=>V(k*0.26*Math.cos(t),AY+k*0.26*Math.sin(t),ZC);
+    out.push(seg(V(0.34,AY,ZC),q(1),'load',0.15),seg(q(1),p1,'load',0.85),seg(p1,p2,'load',1.4),seg(p2,p3,'load',2),seg(p3,p4,'load',1.4),seg(p4,q(-1),'load',0.85),seg(q(-1),V(-0.34,AY,ZC),'load',0.15));
+    out.push(...chain([V(-0.34,AY,ZC),V(-0.55,AY,ZC),V(-0.55,Y,ZC),V(-1.0,Y,ZC),V(-1.0,Y,BZ),V(-X,Y,BZ)],'lo'));
+  }
+  out.push(...chain([V(-X,Y,BZ),V(-X,Y,FZ),V(-0.9,Y,FZ)],'lo'));
+  out.push(seg(V(-0.9,Y,FZ),V(0.9,Y,FZ),'batt',1.8,true));
+  return out;
+}
+const N=40, cHi=new THREE.Color(0xffd21f), cLo=new THREE.Color(0x8b95a5);
+const eGeo=new THREE.SphereGeometry(0.14,16,12);
+const electrons=Array.from({length:N},()=>mesh(eGeo,mat(0xffffff,{roughness:0.35}),scene));
+const ring=new THREE.Mesh(new THREE.TorusGeometry(0.3,0.045,8,32),new THREE.MeshBasicMaterial({color:0xe0187d,depthTest:false}));
+ring.renderOrder=5; scene.add(ring);
+
+/* ---------- 標籤 ---------- */
+const tags=[];
+function tag(text,pos,when,cls){
+  const el=document.createElement('div'); el.className='tag'+(cls?' '+cls:''); el.textContent=text; labelBox.appendChild(el);
+  const t={el,pos,when}; tags.push(t); return t;
+}
+tag('電池',V(0,0.05,FZ+0.75));
+tag('正極 ＋',V(-1.15,1.2,FZ));
+tag('負極 －',V(1.15,1.2,FZ));
+tag('開關',V(2.6,0.05,FZ+0.75));
+tag('能量高 e⁻',V(X,1.15,0.2));
+tag('能量低 e⁻',V(-X,1.15,0.2));
+tag('燈絲發熱、發光',V(0,3.2,BZ),'heat');
+tag('陰極（析出銅）',V(1.25,2.8,BZ),'chemical');
+tag('陽極（產生氧氣）',V(-1.25,2.8,BZ),'chemical');
+tag('硫酸銅水溶液',V(0,0.05,BZ+1.7),'chemical');
+tag('線圈受力 F',V(0,3.25,(ZF+ZB)/2),'magnetic');
+tag('換向器與電刷',V(0,0.95,ZC+0.5),'magnetic');
+const meTag=tag('',V(0,0,0),'follow','me');
+tag('電流 I 方向',V(-2.6,1.4,FZ),'conv','me');
+
+/* ---------- 狀態與介面 ---------- */
+const info={
+  heat:{t:'電流的<span>熱效應</span>',f:['化學能','電能','熱能、光能'],d:'電子通過燈絲時把能量交出去，燈絲因此發熱、發光。電流越大，燈泡越亮。常見例子：燈泡、電鍋、烤箱。',k:'電子不會憑空消失：迴路上的電子一直都在，減少的是它帶的能量。'},
+  chemical:{t:'電流的<span>化學效應</span>',f:['化學能','電能','化學能'],d:'用碳棒電解硫酸銅水溶液：陰極析出紅色的銅，陽極冒出氧氣，溶液的藍色逐漸變淡。常見例子：電鍍、電解。',k:'溶液裡沒有電子在游動，電荷由離子搬運。陰極用掉電子，陽極同時放出一樣多的電子。'},
+  magnetic:{t:'電流的<span>磁效應</span>',f:['化學能','電能','磁場、動能'],d:'通電的線圈產生磁場，在磁鐵的磁場中受力而轉動。換向器每半圈讓線圈裡的電流反向一次，所以能朝同一方向轉。常見例子：馬達。',k:'電子不會憑空消失：迴路上的電子一直都在，減少的是它帶的能量。'}
+};
+let closeup=false, mode='heat', closed=true, following=false, phase=0.02, speed=0, omega=0, bright=0, plated=0;
+const reduce=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
+function syncButtons(){
+  $('sw').setAttribute('aria-pressed',closed); $('sw').textContent=closed?'開關：接通':'開關：斷開';
+  const f=$('follow'); f.disabled=mode==='chemical';
+  f.setAttribute('aria-pressed',following&&mode!=='chemical');
+}
+function setMode(m){
+  mode=info[m]?m:'heat';
+  heat.visible=mode==='heat'; chem.visible=mode==='chemical'; motor.visible=mode==='magnetic';
+  document.querySelectorAll('[role=tab]').forEach(b=>b.setAttribute('aria-selected',b.dataset.mode===mode));
+  const i=info[mode]; $('title').innerHTML=i.t;
+  $('flow').innerHTML=i.f.map(x=>'<b>'+x+'</b>').join('<span aria-hidden="true">→</span>');
+  $('desc').textContent=i.d; $('keep').textContent=i.k;
+  plated=0; phase=0.02; syncButtons(); if(closeup)fit();
+}
+document.querySelectorAll('[role=tab]').forEach(b=>b.addEventListener('click',()=>{
+  setMode(b.dataset.mode); try{history.replaceState(null,'','#'+b.dataset.mode);}catch(e){}
+}));
+window.addEventListener('hashchange',()=>setMode(location.hash.slice(1)));
+$('sw').addEventListener('click',()=>{closed=!closed;syncButtons();});
+$('follow').addEventListener('click',()=>{following=!following; if(following)phase=0.02; syncButtons();});
+$('conv').addEventListener('click',()=>{convGroup.visible=!convGroup.visible;$('conv').setAttribute('aria-pressed',convGroup.visible);});
+
+function theme(){
+  const s=getComputedStyle(document.documentElement);
+  scene.background=new THREE.Color(s.getPropertyValue('--scene').trim());
+  floorMat.color.set(s.getPropertyValue('--floor').trim());
+}
+new MutationObserver(theme).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+if(window.matchMedia) matchMedia('(prefers-color-scheme: dark)').addEventListener('change',theme);
+
+function fit(){
+  const w=stage.clientWidth,h=stage.clientHeight; if(!w||!h)return;
+  renderer.setSize(w,h,false); camera.aspect=w/h; camera.updateProjectionMatrix();
+  const k=Math.tan(THREE.MathUtils.degToRad(19));
+  let d, el;
+  if(closeup){
+    controls.target.set(0,1.65,mode==='magnetic'?-2.5:BZ);
+    d=Math.max(2.5/(k*camera.aspect), 1.9/k)+1; el=0.36; controls.minDistance=4;
+  }else{
+    controls.target.set(0,0.7,-0.2);
+    d=Math.max(4.9/(k*camera.aspect), 3.5/k)+(camera.aspect<1?0.6:1.6);
+    el=camera.aspect<1?0.9:0.6; controls.minDistance=6;
+  }
+  camera.position.set(0,controls.target.y+d*Math.sin(el),controls.target.z+d*Math.cos(el));
+  controls.maxDistance=Math.max(34,d*1.4); controls.update();
+}
+$('close').addEventListener('click',()=>{closeup=!closeup;$('close').setAttribute('aria-pressed',closeup);fit();});
+if(window.ResizeObserver) new ResizeObserver(fit).observe(stage); else window.addEventListener('resize',fit);
+
+const tmp=V(0,0,0), clock=new THREE.Clock(); let time=0;
+function frame(){
+  const dt=Math.min(clock.getDelta(),0.05); time+=dt;
+  const I=parseFloat($('amp').value);
+  leverAngle+=((closed?0:0.75)-leverAngle)*Math.min(1,dt*12); lever.rotation.z=leverAngle;
+  const live=closed&&leverAngle<0.05;
+  speed+=((live?I*1.5:0)-speed)*Math.min(1,dt*14);
+  omega+=((live?I*1.3:0)-omega)*Math.min(1,dt*(live?3:1.2));
+  theta+=omega*dt; rotor.rotation.z=theta;
+
+  const segs=path(); let L=0, loadA=-1, loadLen=0;
+  segs.forEach(s=>{s.s=L; if(s.kind==='load'){if(loadA<0)loadA=L; loadLen+=s.len;} L+=s.len;});
+  phase+=speed*dt/L;
+  let me=null, meState='';
+  electrons.forEach((e,i)=>{
+    const d=(((phase+i/N)%1)+1)%1*L;
+    let s=segs[segs.length-1]; for(const x of segs){ if(d<x.s+x.len){s=x;break;} }
+    e.position.lerpVectors(s.a,s.b,Math.min(1,(d-s.s)/s.len));
+    const energy=s.kind==='hi'?1:s.kind==='lo'?0:s.kind==='load'?1-(d-loadA)/loadLen:(d-s.s)/s.len;
+    e.material.color.copy(cLo).lerp(cHi,energy);
+    e.material.emissive.copy(cHi).multiplyScalar(0.35*energy);
+    e.visible=!s.hidden; e.scale.setScalar(s.kind==='load'?0.72:1);
+    if(i===0){me=e; meState={hi:'帶著能量前往電器',load:'把能量交給電器',lo:'回電池補充能量',batt:'在電池裡獲得能量'}[s.kind];}
+  });
+  const showMe=following&&mode!=='chemical';
+  ring.visible=showMe;
+  if(showMe){
+    me.scale.multiplyScalar(1.35); ring.position.copy(me.position); ring.quaternion.copy(camera.quaternion);
+    meTag.el.textContent='第 '+(Math.floor(phase)+1)+' 圈：'+meState;
+    meTag.pos.copy(me.position).add(V(0,0.65,0));
+  }
+
+  if(mode==='heat'){
+    bright+=((live?Math.pow(I/2,1.5):0)-bright)*Math.min(1,dt*5);
+    filMat.emissiveIntensity=bright*1.6; glowMat.opacity=Math.min(1,bright*1.5); bulbLight.intensity=bright*1.6;
+    glass.material.color.set(0xbfe3ff).lerp(cHi,Math.min(1,bright*2)); glass.material.opacity=0.22+bright*0.35;
+    glow.scale.setScalar(2.8+bright*2);
+    heats.forEach(h=>{
+      h.t=(h.t+dt*0.45)%1;
+      h.s.position.set(Math.cos(h.a)*(0.8+h.t*0.7),1.7+h.t*1.8,BZ+Math.sin(h.a)*(0.8+h.t*0.5));
+      h.s.material.opacity=bright*(1-h.t)*0.7; h.s.scale.setScalar(0.2+h.t*0.35);
+    });
+  }else if(mode==='chemical'){
+    if(live) plated=Math.min(1,plated+dt*I*0.06);
+    copper.visible=plated>0.01||live; copper.scale.set(0.8+plated*0.5,1,0.8+plated*0.5);
+    solMat.opacity=0.3-plated*0.16;
+    ions.forEach(o=>{
+      const p=o.s.position, tx=o.cu?0.7:-0.7;
+      if(live){
+        tmp.set(tx-p.x,0,BZ-p.z); const dist=tmp.length();
+        if(dist<0.3) spawn(o); else p.addScaledVector(tmp.normalize(),dt*I*(o.cu?0.3:0.18));
+      }
+      p.y+=Math.sin(time*2+o.p)*dt*0.08;
+    });
+    bubbles.forEach(b=>{
+      if(live) b.t=(b.t+dt*I*0.5)%1;
+      b.m.visible=live;
+      b.m.position.set(-0.7+Math.cos(b.a)*0.17,0.3+b.t*1.05,BZ+Math.sin(b.a)*0.17);
+    });
+  }else{
+    const t=((theta+Math.PI/2)%Math.PI+Math.PI)%Math.PI-Math.PI/2, cx=R*Math.cos(t), cy=R*Math.sin(t), z=(ZF+ZB)/2;
+    fUp.visible=fDn.visible=live; fUp.position.set(cx,AY+cy,z); fDn.position.set(-cx,AY-cy,z);
+  }
+
+  controls.update(); renderer.render(scene,camera);
+  const w=stage.clientWidth,h=stage.clientHeight;
+  tags.forEach(t=>{
+    const on=(!t.when&&!closeup)||(!closeup&&t.when==='conv'&&convGroup.visible)||t.when===mode||(t.when==='follow'&&showMe);
+    tmp.copy(t.pos).project(camera);
+    if(!on||tmp.z>1){t.el.hidden=true;return;}
+    t.el.hidden=false;
+    const hw=t.el.offsetWidth/2;
+    const x=Math.max(hw+4,Math.min(w-hw-4,(tmp.x+1)/2*w)), y=(1-tmp.y)/2*h;
+    t.el.style.transform='translate('+(x-hw)+'px,'+(y-t.el.offsetHeight/2)+'px)';
+  });
+}
+if(reduce) closed=false;
+theme(); setMode(location.hash.slice(1)||'heat'); fit();
+renderer.setAnimationLoop(frame);
+})();
+</script>
+
+</body></html>
